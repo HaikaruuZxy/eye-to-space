@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#05030b">
+  <meta name="description" content="An animated ASCII eye that transforms into a starry universe and a glowing heart.">
+  <title>Eye → Space</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 50% 45%, #171022 0%, #090711 48%, #030307 100%); color: #f4efff; display: flex; flex-direction: column; }
+    header { width: min(1100px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { font-size: 13px; letter-spacing: .22em; text-transform: uppercase; color: #c8b8e8; }
+    .status { color: #a99dbb; font-size: 12px; }
+    main { flex: 1; width: min(1100px, calc(100% - 28px)); margin: 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 18px 0 34px; }
+    h1 { margin: 0 0 8px; font-weight: 500; letter-spacing: -.04em; font-size: clamp(28px, 5vw, 48px); text-align: center; }
+    .subtitle { margin: 0 0 24px; color: #a99dbb; font-size: 14px; text-align: center; }
+    .stage { width: 100%; display: flex; align-items: center; justify-content: center; min-height: 220px; }
+    canvas { display: block; width: min(100%, 980px); height: auto; image-rendering: auto; filter: drop-shadow(0 0 32px rgba(155, 91, 255, .08)); }
+    .loader { color: #c9b8e9; font-size: 13px; text-align: center; padding: 22px; }
+    .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
+    button { border: 1px solid #514365; background: rgba(27, 20, 41, .85); color: #f6efff; border-radius: 999px; padding: 10px 19px; font: inherit; font-size: 13px; cursor: pointer; transition: .2s ease; }
+    button:hover { border-color: #bd91ff; background: #2b1e40; transform: translateY(-1px); }
+    button:focus-visible { outline: 2px solid #c59aff; outline-offset: 3px; }
+    .hint { margin-top: 15px; color: #786d89; font-size: 11px; text-align: center; }
+    footer { text-align: center; color: #71677e; font-size: 11px; padding: 16px; }
+    .error { color: #ffb3bd; max-width: 620px; line-height: 1.6; }
+    @media (max-width: 600px) { header { padding-top: 18px; } .subtitle { max-width: 320px; line-height: 1.5; } main { padding-top: 10px; } }
+  </style>
+</head>
+<body>
+  <header><div class="brand">A tiny visual journey</div><div class="status" id="status">Menyiapkan animasi…</div></header>
+  <main>
+    <h1>Eye <span aria-hidden="true">→</span> Space</h1>
+    <p class="subtitle">A quiet transformation from a gaze into a universe.</p>
+    <div class="stage">
+      <div id="loader" class="loader">Memuat Python dan NumPy di browser…</div>
+      <canvas id="scene" hidden></canvas>
+    </div>
+    <div class="controls">
+      <button id="pauseBtn" type="button" disabled>Jeda</button>
+      <button id="restartBtn" type="button" disabled>Ulangi animasi</button>
+    </div>
+    <p class="hint">Tekan R untuk mengulang animasi. Animasi berjalan langsung di browser.</p>
+  </main>
+  <footer>Made with Python · NumPy · Pyodide</footer>
+
+  <script type="module">
+    const status = document.getElementById('status');
+    const loader = document.getElementById('loader');
+    const canvas = document.getElementById('scene');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    try {
+      status.textContent = 'Memuat runtime…';
+      const { loadPyodide } = await import('https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.mjs');
+      const pyodide = await loadPyodide();
+      status.textContent = 'Memuat NumPy…';
+      await pyodide.loadPackage('numpy');
+      status.textContent = 'Menyiapkan scene…';
+      const response = await fetch('./main.py');
+      if (!response.ok) throw new Error(`Gagal memuat main.py (${response.status})`);
+      const pythonSource = await response.text();
+      await pyodide.runPythonAsync(pythonSource);
+      canvas.hidden = false;
+      loader.hidden = true;
+      status.textContent = 'Animasi aktif';
+      pauseBtn.disabled = false;
+      restartBtn.disabled = false;
+      window.addEventListener('keydown', (event) => {
+        if (event.key.toLowerCase() === 'r') pyodide.runPython('restart_animation()');
+        if (event.key === 'Escape') pyodide.runPython('toggle_animation()');
+      });
+      pauseBtn.addEventListener('click', () => {
+        const paused = pyodide.runPython('toggle_animation()');
+        pauseBtn.textContent = paused ? 'Lanjutkan' : 'Jeda';
+        status.textContent = paused ? 'Animasi dijeda' : 'Animasi aktif';
+      });
+      restartBtn.addEventListener('click', () => {
+        pyodide.runPython('restart_animation()');
+        status.textContent = 'Animasi diulang';
+        pauseBtn.textContent = 'Jeda';
+        if (pyodide.runPython('WEB_PAUSED')) pyodide.runPython('toggle_animation()');
+      });
+    } catch (error) {
+      console.error(error);
+      status.textContent = 'Gagal memuat';
+      loader.classList.add('error');
+      loader.textContent = `Aplikasi gagal dimuat: ${error.message}. Coba refresh halaman atau buka melalui server web (bukan file://).`;
+    }
+  </script>
+</body>
+</html>
